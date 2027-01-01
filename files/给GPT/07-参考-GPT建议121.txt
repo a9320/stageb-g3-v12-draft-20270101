@@ -1,0 +1,102 @@
+# GPT建议121 · G3 `g3-r2-20261231` Gate B 前预算监控断采裁定 · 2027-01-01
+
+> 审查对象：a9320/stageb-g3-r2-gateb-pre-budgetgap-20270101
+> 适用冻结件：G3 单题任务书 v1.1.8 FINAL
+> 审查方式：只读核验仓库材料；未启动 WSL、未重启监控、未执行 Gate B、未修改任何文件。
+
+## 一、裁定摘要
+
+1. **`BUDGET_MONITOR_GAP`：成立。** 预算监控 PID 18552 的最后有效样本为 `2026-12-31T23:21:09.344735+08:00`（sample_index 875）；2027-01-01 11:57:37 宿主重启后，PID 18552 已不存在，且未发现新的 `g1e_budget_monitor` 进程。断采事实有充分证据。
+2. **当前 `g3-r2-20261231` 的 S-4 不得 PASS，验收⑫不得 PASS。** 新启动监控只能记录恢复后的状态，不能补回断采区间，不能恢复“自 Gate 0 第 1–2 步起持续覆盖至 S12”的连续性。
+3. **若目标是正式完成并争取完整验收 PASS，建议选项 B：新 run-id、新 EV，从 Gate 0 重新建立连续监控覆盖。** 原 `g3-r2` 保留为有 `BUDGET_MONITOR_GAP` 的历史 run，不覆盖、不重写。
+4. **若目标仅是继续当前 run 获取后续技术执行数据，可选选项 A，但必须接受 S-4 / 验收⑫ 非 PASS。** 这不构成完整通过路径。
+5. **Gate B 当前仍为 NOT AUTHORIZED。** 本回件不构成 Gate B 或 Gate 0 新 run 的执行授权；任何监控重启、WSL 启动、Gate 0 或 Gate B 操作均须等待用户明确授权。
+
+## 二、事实核验
+
+请示包提供的证据相互一致：
+- Windows `LastBootUpTime=2027-01-01 11:57:37`。
+- PID 18552 查询结果为 `NOT_FOUND`；未发现命令行含 `g1e_budget_monitor` 的 Python 进程。
+- 旧样本文件共 876 行，sample_index 0–875，PID 仅 18552；首样本 `2026-12-31T22:07:37.891680+08:00`，末样本 `2026-12-31T23:21:09.344735+08:00`。
+- 旧 `budget_state.json` 与最后样本时间一致；样本 SHA-256 为 `72675e026cbbdc8cea91bef5d2b1821293170e1e796919d08ad166f4f8818481`。
+- WSL 三发行版均为 Stopped。
+- 最后样本 `total_allocation_bytes=3,362,977,608`，低于 18,000,000,000 B warning 与 20,000,000,000 B hard cap。但这只代表最后采样时的观测值，不代表断采期间或当前的实际占用。
+
+时间线显示监控在 Gate 0 启动后持续运行，最后样本后停止。断采包含宿主关机/重启时段，以及重启完成后至只读采集时监控尚未恢复的时段。具体关机开始时间未由本包证据精确确定，因此不要将整个约 13 小时断采区间都描述成“Windows 关机时长”；可表述为“最后样本至发现时的监控断采窗口，期间包含宿主关机/重启”。
+
+## 三、问题①：记录与定性
+
+按任务书 §3.8 第 4 条及 §八，正式记录 `BUDGET_MONITOR_GAP`。建议在旧 EV `08-budget/` 新增独立事件文件，例如 `BUDGET_MONITOR_GAP.json`，至少记录：
+- event/type：`BUDGET_MONITOR_GAP`；
+- run_id：`g3-r2-20261231`；
+- last_sample_ts、last_sample_index、last_sample_pid、last_sample_FILETIME；
+- Windows LastBootUpTime；
+- 发现断采的时间；
+- 断采窗口起点（最后有效样本之后）与发现时间；若无法证明监控实际停止的精确时刻，应明确标注“停止时刻未知/断采起点按最后有效样本之后界定”，不要伪造精确停止时间；
+- 原因：宿主重启后原监控进程终止，重启后未自动恢复；
+- 证据文件路径与 SHA-256；
+- 裁定：该 run 的 S-4 与验收⑫不得 PASS。
+
+旧 `budget_samples.jsonl`、`budget_state.json`、原始证据副本及其 SHA 必须保持原样；不得覆盖、删除或重写。新增 GAP 记录应独立追加为新文件，不修改旧样本。
+
+## 四、问题②：选项裁定
+
+### 推荐：选项 B（正式 PASS 路径）
+
+若用户要求最终交付一个满足任务书连续预算覆盖条件的完整 G3 run，必须使用新 run-id 与新 EV，从 Gate 0 重新建立预算监控，再完成 Gate A 和 Gate B。
+
+理由：
+- §3.8 第 4 条要求预算监控从 Gate 0 第 2 步启动起持续运行至 S12 Engine stop 完成。
+- §3.8 明确规定中途任何暂停造成断采，记录 `BUDGET_MONITOR_GAP`，按 GPT 裁定不得改判 PASS。
+- §128/S-4 同样要求覆盖从首次 WSL 操作前至 S12 Engine stop 完成的连续区间。
+- 当前 r2 已发生不可逆的历史断采。重启监控不会修复 r2 的连续性。
+
+新 run 应有全新的 run-id、EV 路径和证据目录；Gate 0、Gate A、Gate B 各自重新取得授权并形成新 run 的证据链。不要将 r2 的 Gate 0/A PASS 直接挪用为新 run 的 Gate 0/A PASS。是否复用代理代码或其他静态材料，应按新 run 任务书及授权边界决定；不得复用运行时连续性证据。
+
+### 可选但不完整：选项 A（仅继续 r2 技术执行）
+
+若用户明确接受 r2 的 S-4 与验收⑫永远不能 PASS，且只希望继续收集 S00–S13 技术数据，可在先记录 GAP、恢复监控并完成规定的环境复验后，再另行申请 Gate B 授权。
+
+该路径的最终报告必须明确：
+- `BUDGET_MONITOR_GAP` = PRESENT；
+- S-4 = FAIL / NOT PASS；
+- 验收⑫ = FAIL / NOT PASS；
+- 不得将整个 run 声称为满足完整任务书验收。
+是否允许在已知 S-4 不可能 PASS 的情况下继续执行 S00–S13，属于用户对投入成本和实验目的的决定；不应由 GPT 将其默认为正式 PASS 路径。
+
+## 五、问题③：若用户选择 A，监控恢复的最小操作边界
+
+**在用户明确选择 A 并另行授权执行前，不得重启监控。**
+
+授权后建议按以下顺序执行：
+1. 先把旧 `budget_samples.jsonl`、旧 `budget_state.json`、旧进程/状态证据与 SHA 清单只读封存；先落 `BUDGET_MONITOR_GAP` 事件记录。
+2. 预算监控应在 Gate B 的任何 S00 操作之前恢复；先启动 Windows 监控、核验进程身份（PID、FILETIME、命令行、启动时间）、记录首样本，确认首样本新鲜度 ≤10s。
+3. WSL 启动后严格按 §2.2：核验脚本 SHA → apply isolation → 完成六项隔离复验；这些动作必须在任何 Gate B WSL/Engine 操作之前完成。
+4. Gate B 继续使用恢复后的监控实例，直到 S12 Engine stop 完成；按任务书规定停止监控并生成 summary。历史 GAP 仍保留，S-4/⑫ 仍不得 PASS。
+
+### 日志文件与 sample_index
+
+不建议把新进程的样本直接追加到旧 `budget_samples.jsonl`：脚本的 `sample_index` 会从 0 重新计数，造成同一 JSONL 中 index 重号，增加下游统计、审计与人工核对歧义。
+
+优先方案是：
+- 旧 `budget_samples.jsonl` 原样保留；
+- 新实例使用独立日志文件，例如 `budget_samples-gateB-resume-20270101.jsonl`；
+- 新旧日志以 PID、FILETIME、时间戳和 GAP 事件关联；
+- `budget_state.json` 若是 S1/运行时检查固定读取的规范路径，可在旧 state 已复制封存并记录 SHA 后，由新实例写入同一规范 state 路径，以保证后续消费者读取新鲜状态；必须记录这是新实例覆盖更新的状态文件，不得把它误认为旧实例连续状态。
+
+但任务书 §2.9 的冻结启动命令指定了原日志路径。将 `--log` 改为新文件属于命令参数偏离，**不得由执行者自行变更**。若选择 A，必须先通过书面补充裁定/任务书勘误明确允许新日志路径及新旧日志关联方式；若不批准参数变更，则不得擅自改路径，也不建议为了避免重号而静默改变冻结命令。不要用追加日志的方式掩盖 sample_index 重置。
+
+## 六、问题④：授权状态
+
+截至本裁定：
+- 原 run Gate 0：PASS；
+- 原 run Gate A：PASS；
+- 原 run Gate B：NOT AUTHORIZED；
+- 原 run `BUDGET_MONITOR_GAP`：成立；
+- 原 run S-4 / 验收⑫：不得 PASS；
+- 新 run Gate 0：未授权、未启动；
+- 预算监控：未重启；
+- WSL：未启动；
+- Gate B：未启动。
+
+**本文件仅为裁定与操作边界说明，不是授权。** 下一步须由用户明确选择正式 PASS 路径（推荐 B）或接受非完整验收的 r2 技术执行路径（A），再另行发出相应操作授权。
